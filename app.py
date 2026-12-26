@@ -37,8 +37,10 @@ if u["rol"] == "admin":
 else:
     tabs = st.tabs(["📊 Inventario", "📤 Registrar Salida"])
 
-# Cargar datos globales
-datos = supabase.table("inventario").select("*").order("id").execute().data
+
+# Cargar datos globales ordenados alfabéticamente por nombre_local
+datos = supabase.table("inventario").select("*").order("nombre_local", desc=False).execute().data
+
 
 # ==========================================
 # 1. INVENTARIO GLOBAL
@@ -71,7 +73,19 @@ with tabs[0]:
         if buscar:
             df = df[df.apply(lambda r: r.astype(str).str.contains(buscar, case=False).any(), axis=1)]
 
-        st.dataframe(df[["Estado", "nombre_local", "maquina", "codigo_fabrica", "stock"]], use_container_width=True)
+        st.dataframe(
+            df[["Estado", "nombre_local", "maquina", "codigo_fabrica", "stock"]],
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Estado": "Estado",
+                "nombre_local": "Nombre local",
+                "maquina": "Máquina",
+                "codigo_fabrica": "Código Fábrica",
+                "stock": st.column_config.NumberColumn("Stock Actual", format="%.1f")
+            }
+        )
+
 
 # ==========================================
 # 2. REGISTRAR SALIDA (Admin y Operario)
