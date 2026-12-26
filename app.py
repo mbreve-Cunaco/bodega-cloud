@@ -390,17 +390,15 @@ if u["rol"] == "admin":
             if col_cancel.button("🗑️ Descartar lectura"):
                 st.session_state.oc_pendientes = []
                 st.rerun()
-    # --- FUNCIÓN AUXILIAR PARA GUARDAR Y FUSIONAR DUPLICADOS EN TABLAS ---
+       # --- FUNCIÓN AUXILIAR PARA GUARDAR Y FUSIONAR DUPLICADOS EN TABLAS --- 2B-1
     def procesar_guardado_tabla(df_orig, df_editado):
         df_clean = df_editado.where(pd.notnull(df_editado), None)
 
-        # 1. Eliminar filas borradas manualmente
         ids_originales = set(df_orig["id"].dropna().astype(int))
         ids_actuales = set(df_clean["id"].dropna().astype(int))
         for id_borrar in (ids_originales - ids_actuales):
             supabase.table("inventario").delete().eq("id", int(id_borrar)).execute()
 
-        # Recargar inventario completo para verificar fusiones con toda la base de datos
         inv_completo = supabase.table("inventario").select("*").execute().data
         mapa_inv = {int(r["id"]): r for r in inv_completo}
 
@@ -419,7 +417,6 @@ if u["rol"] == "admin":
             lim = float(fila["limite_minimo"]) if fila["limite_minimo"] is not None else 1.0
             prov = str(fila["proveedor"] or "").strip()
 
-            # Nunca fusionar ítems que siguen pendientes de nombrar
             if nom_nuevo.lower() == "pendiente de nombrar":
                 supabase.table("inventario").update({
                     "nombre_local": "Pendiente de nombrar",
@@ -431,7 +428,6 @@ if u["rol"] == "admin":
                 }).eq("id", id_fila).execute()
                 continue
 
-            # Buscar si ya existe OTRO registro con el mismo nombre_local y máquina
             duplicado = next(
                 (p for p in mapa_inv.values()
                  if int(p["id"]) != id_fila
@@ -441,7 +437,6 @@ if u["rol"] == "admin":
             )
 
             if duplicado:
-                # Sumar stock al existente y eliminar esta fila duplicada
                 stk_destino = float(duplicado.get("stock") or 0) + float(reg_actual.get("stock") or 0)
                 cod_f_final = duplicado.get("codigo_fabrica") or cod_f
                 cod_r_final = duplicado.get("codigo_referencia") or cod_r
@@ -456,7 +451,6 @@ if u["rol"] == "admin":
                 del mapa_inv[id_fila]
                 mapa_inv[int(duplicado["id"])]["stock"] = stk_destino
             else:
-                # Actualización normal sin duplicados
                 supabase.table("inventario").update({
                     "nombre_local": nom_nuevo,
                     "maquina": maq_nueva,
@@ -491,27 +485,108 @@ if u["rol"] == "admin":
                 procesar_guardado_tabla(df_raw, df_modificado)
             st.success("✅ ¡Cambios guardados y stocks consolidados!")
             st.rerun()
-
-    # --- PESTAÑA DINÁMICA: PENDIENTES DE NOMBRAR ---
+    # --- PESTAÑA DINÁMICA: PENDIENTES DE NOMBRAR CON SUGERENCIAS ---2b-2
     if cant_pend > 0:
         with tabs[4]:
             st.subheader(f"⏳ Ítems Pendientes de Nombrar ({cant_pend})")
-            st.info("Asigna el nombre real y la máquina a estos ítems. Si el nombre coincide con un repuesto que ya tienes en bodega, su stock se sumará automáticamente a esa fila y desaparecerá de aquí.")
+            st.info("Asigna cada pendiente a un repuesto existente (para sumar su stock) o créale su nombre definitivo usando las sugerencias.")
 
-            df_pend_raw = pd.DataFrame(pendientes_lista)[["id", "nombre_local", "maquina", "codigo_fabrica", "stock", "codigo_referencia", "limite_minimo", "proveedor"]]
-            df_pend_raw = df_pend_raw.where(pd.notnull(df_pend_raw), None)
+            mapa_prods_p = {}
+            nombres_unicos_p = sorted(list({
+                str(r.get("nombre_local")).strip()
+                for r in datos
+                if r.get("nombre_local") and str(r.get("nombre_local")).strip().lower() != "pendiente de nombrar"
+            }))
 
-            df_pend_mod = st.data_editor(
-                df_pend_raw,
-                disabled=["id", "stock"],
-                use_container_width=True,
-                hide_index=True,
-                height=400,
-                key="editor_pendientes"
-            )
+            for r in sorted(datos, key=lambda x: str(x.get("nombre_local") or "")):
+                if str(r.get("nombre_local") or "").strip().lower() == "pendiente de nombrar":
+                    continue
+                etiqueta = f"{r.get('nombre_local')} | Cód: {r.get('codigo_fabrica') or 'S/C'} | Máq: {r.get('maquina') or 'General'} (Stock: {r.get('stock')})"
+                mapa_prods_p[etiqueta] = r
 
-            if st.button("✅ Guardar y Clasificar Pendientes", type="primary", key="btn_save_pend"):
-                with st.spinner("Clasificando y sumando stocks..."):
-                    procesar_guardado_tabla(df_pend_raw, df_pend_mod)
-                st.success("✅ ¡Pendientes actualizados!")
-                st.rerun()
+            opciones_pend = ["⏳ Mantener pendiente (No tocar aún)", "➕ ASIGNAR NOMBRE NUEVO"] + list(mapa_prods_p.keys())
+
+            for item_p in pendientes_lista:
+                pid = int(item_p["id"])
+                stk_p = float(item_p.get("stock") or 0)
+                cod_p = item_p.get("codigo_fabrica") or "Sin texto"
+                prov_p = item_p.get("proveedor") or "Desconocido"
+
+                with st.container(border=True):
+                    c_tit, c_btn = st.columns([4, 1.2], vertical_alignment="center")
+                    c_tit.markdown(f"**ID #{pid}** | **Texto OC:** `{cod_p}` | **Stock:** `{stk_p}` | **Proveedor:** {prov_p}")
+
+                    accion_p = st.selectbox(
+                        "🔍 ¿Qué hacer con este ítem?",
+                        opciones_pend,
+                        key=f"pend_sel_{pid}"
+                    )
+
+                    if accion_p == "➕ ASIGNAR NOMBRE NUEVO":
+                        key_in_p = f"pend_nl_{pid}"
+                        if key_in_p not in st.session_state:
+                            st.session_state[key_in_p] = ""
+
+                        col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
+                        n_local_p = col1.text_input(
+                            "Nombre Real Limpio*",
+                            key=key_in_p,
+                            placeholder="Escribe para ver sugerencias abajo..."
+                        )
+                        n_maq_p = col2.text_input("Máquina", value=str(item_p.get("maquina") or "General"), key=f"pend_maq_{pid}")
+                        n_codf_p = col3.text_input("Código Fábrica", value=str(cod_p if cod_p != "Sin texto" else ""), key=f"pend_cf_{pid}")
+                        n_min_p = col4.number_input("Stock Mínimo", min_value=0.0, value=float(item_p.get("limite_minimo") or 1.0), step=1.0, key=f"pend_min_{pid}")
+
+                        txt_p = n_local_p.strip()
+                        if len(txt_p) >= 2:
+                            similares_p = [
+                                nom for nom in nombres_unicos_p
+                                if txt_p.lower() in nom.lower() and nom.lower() != txt_p.lower()
+                            ][:5]
+                            if similares_p:
+                                st.caption("💡 Haz clic en un nombre similar para copiarlo y editarlo:")
+                                cols_sp = st.columns(len(similares_p))
+                                for s_i, nom_sug in enumerate(similares_p):
+                                    def copiar_p(k=key_in_p, val=nom_sug):
+                                        st.session_state[k] = val
+                                    cols_sp[s_i].button(
+                                        f"📋 {nom_sug}",
+                                        key=f"pend_sug_{pid}_{s_i}",
+                                        on_click=copiar_p
+                                    )
+
+                        if c_btn.button("💾 Guardar Ítem", type="primary", key=f"save_p_new_{pid}", use_container_width=True):
+                            if not n_local_p.strip():
+                                st.error("Escribe un nombre antes de guardar.")
+                            else:
+                                nombre_ok = n_local_p.strip()
+                                maq_ok = n_maq_p.strip() or "General"
+                                dup = next(
+                                    (r for r in datos
+                                     if int(r["id"]) != pid
+                                     and str(r.get("nombre_local") or "").strip().upper() == nombre_ok.upper()
+                                     and str(r.get("maquina") or "General").strip().upper() == maq_ok.upper()),
+                                    None
+                                )
+                                if dup:
+                                    nuevo_stk = float(dup.get("stock") or 0) + stk_p
+                                    supabase.table("inventario").update({"stock": nuevo_stk}).eq("id", int(dup["id"])).execute()
+                                    supabase.table("inventario").delete().eq("id", pid).execute()
+                                else:
+                                    supabase.table("inventario").update({
+                                        "nombre_local": nombre_ok,
+                                        "maquina": maq_ok,
+                                        "codigo_fabrica": n_codf_p.strip(),
+                                        "limite_minimo": n_min_p
+                                    }).eq("id", pid).execute()
+                                st.success("✅ ¡Clasificado!")
+                                st.rerun()
+
+                    elif accion_p != "⏳ Mantener pendiente (No tocar aún)":
+                        if c_btn.button("➕ Sumar y Unir", type="primary", key=f"save_p_sum_{pid}", use_container_width=True):
+                            prod_dest = mapa_prods_p[accion_p]
+                            nuevo_stk = float(prod_dest.get("stock") or 0) + stk_p
+                            supabase.table("inventario").update({"stock": nuevo_stk}).eq("id", int(prod_dest["id"])).execute()
+                            supabase.table("inventario").delete().eq("id", pid).execute()
+                            st.success(f"✅ Sumado a {prod_dest['nombre_local']}!")
+                            st.rerun()
