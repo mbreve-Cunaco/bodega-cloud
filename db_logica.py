@@ -4,10 +4,10 @@ import pymupdf
 from rapidocr_onnxruntime import RapidOCR
 from supabase import create_client
 
-# --- TUS CREDENCIALES DE SUPABASE ---
-SUPABASE_URL = "https://ccpalvvgzcsbeuclwzwe.supabase.co"
+# --- CREDENCIALES DE SUPABASE ---
+SUPABASE_URL = "https://supabase.co"
 SUPABASE_KEY = "sb_publishable_F9LoSXpx1es1XLuP9pIIyg_S2E92wZR"
-# ------------------------------------
+# --------------------------------
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 ocr = RapidOCR()
@@ -63,6 +63,8 @@ def extraer_datos_oc(bytes_pdf):
         d_limpia = limpiar(it["desc_oc"])
         it["sugerencia_id"] = None
         for prod in inv:
+            if str(prod.get("nombre_local") or "").strip().lower() == "pendiente de nombrar":
+                continue
             raw_cods = f"{prod.get('codigo_fabrica','')},{prod.get('codigo_referencia','')}"
             cods = [limpiar(c) for c in raw_cods.split(",") if limpiar(c)]
             if any(c in d_limpia for c in cods):
@@ -94,17 +96,19 @@ def confirmar_ingreso_item(item_validado):
         }).execute()
 
     else:
-        nombre_limpio = item_validado["nombre_local"].strip()
+        nombre_limpio = item_validado["nombre_local"].strip() or "Pendiente de nombrar"
         maq_limpia = item_validado["maquina"].strip() or "General"
 
-        # Seguro anti-duplicados: revisar si ya existe exactamente ese nombre y máquina
-        inv_actual = supabase.table("inventario").select("*").execute().data
-        existente = next(
-            (p for p in inv_actual 
-             if str(p.get("nombre_local") or "").strip().upper() == nombre_limpio.upper()
-             and str(p.get("maquina") or "General").strip().upper() == maq_limpia.upper()),
-            None
-        )
+        # Seguro anti-duplicados (ignora los que quedan como 'Pendiente de nombrar')
+        existente = None
+        if nombre_limpio.lower() != "pendiente de nombrar":
+            inv_actual = supabase.table("inventario").select("*").execute().data
+            existente = next(
+                (p for p in inv_actual 
+                 if str(p.get("nombre_local") or "").strip().upper() == nombre_limpio.upper()
+                 and str(p.get("maquina") or "General").strip().upper() == maq_limpia.upper()),
+                None
+            )
 
         if existente:
             nuevo_stk = float(existente.get("stock") or 0) + cant
@@ -140,4 +144,3 @@ def confirmar_ingreso_item(item_validado):
                 "cantidad": cant,
                 "accion": "Nuevo"
             }).execute()
-
