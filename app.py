@@ -70,13 +70,19 @@ st.markdown(f"""
         background-color: rgba(255, 255, 255, 0.95) !important;
         border-radius: 8px;
     }}
-    /* Tarjetas de métricas y contenedores de OC con fondo sólido */
+        /* Tarjetas de métricas, contenedores de OC y Pendientes con fondo blanco sólido */
     div[data-testid="stMetric"],
-    div[data-testid="stVerticalBlockBorderWrapper"] {{
-        background-color: rgba(255, 255, 255, 0.94) !important;
-        border-radius: 10px;
-        box-shadow: 0 4px 12px rgba(11, 37, 69, 0.08);
-    }}
+    div[data-testid="stVerticalBlockBorderWrapper"],
+    div[data-testid="stLayoutWrapper"]:has(> div[style*="border"]),
+    div[style*="border: 1px solid"] {
+        background-color: rgba(255, 255, 255, 0.96) !important;
+        border-radius: 12px !important;
+        padding: 1rem 1.2rem !important;
+        border-left: 5px solid #0072B5 !important;
+        box-shadow: 0 4px 14px rgba(11, 37, 69, 0.12) !important;
+        margin-bottom: 0.8rem !important;
+    }
+
     div[data-testid="stMetric"] {{
         border-left: 5px solid #0072B5;
         padding: 12px 16px;
