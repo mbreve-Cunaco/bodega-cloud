@@ -5,7 +5,7 @@ from rapidocr_onnxruntime import RapidOCR
 from supabase import create_client
 
 # --- CREDENCIALES DE SUPABASE ---
-SUPABASE_URL = "https://supabase.co"
+SUPABASE_URL = "https://ccpalvvgzcsbeuclwzwe.supabase.co"
 SUPABASE_KEY = "sb_publishable_F9LoSXpx1es1XLuP9pIIyg_S2E92wZR"
 # --------------------------------
 
