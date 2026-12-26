@@ -140,6 +140,12 @@ if u["rol"] == "admin":
             # Preparar mapa de productos existentes para el buscador
             mapa_prods = {}
             id_a_etiqueta = {}
+            nombres_unicos = sorted(list({
+                str(r.get("nombre_local")).strip()
+                for r in datos
+                if r.get("nombre_local") and str(r.get("nombre_local")).strip() != "Pendiente de nombrar"
+            }))
+
             for r in sorted(datos, key=lambda x: str(x.get("nombre_local") or "")):
                 etiqueta = f"{r.get('nombre_local')} | Cód: {r.get('codigo_fabrica') or 'S/C'} | Máq: {r.get('maquina') or 'General'} (Stock: {r.get('stock')})"
                 mapa_prods[etiqueta] = r
@@ -155,7 +161,6 @@ if u["rol"] == "admin":
                     c_info.markdown(f"**Texto en PDF:** `{it['desc_oc']}`")
                     cant_edit = c_cant.number_input("Cantidad", min_value=0.1, value=float(it["cant"]), step=1.0, key=f"cant_{idx}")
 
-                    # Preseleccionar si hubo coincidencia exacta por código
                     idx_default = 0
                     if it.get("sugerencia_id") in id_a_etiqueta:
                         etiqueta_sug = id_a_etiqueta[it["sugerencia_id"]]
@@ -169,12 +174,39 @@ if u["rol"] == "admin":
                     )
 
                     if seleccion == "➕ CREAR PRODUCTO NUEVO":
+                        key_input = f"nl_{idx}"
+                        if key_input not in st.session_state:
+                            st.session_state[key_input] = ""
+
                         col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
-                        n_local = col1.text_input("Nombre Real (Obligatorio)*", key=f"nl_{idx}", placeholder="Ej: Relé Térmico 12-18A")
+                        n_local = col1.text_input(
+                            "Nombre Real Limpio (Obligatorio)*",
+                            key=key_input,
+                            placeholder="Escribe ej: RELE (presiona Enter para ver sugerencias abajo)"
+                        )
                         n_maq = col2.text_input("Máquina", value="General", key=f"maq_{idx}")
                         n_codf = col3.text_input("Código Fábrica", key=f"cf_{idx}")
                         n_min = col4.number_input("Stock Mínimo", min_value=0.0, value=1.0, step=1.0, key=f"min_{idx}")
-                        
+
+                        # Sugerencias dinámicas justo debajo de la barra de escritura
+                        texto_escrito = n_local.strip()
+                        if len(texto_escrito) >= 2:
+                            similares = [
+                                nom for nom in nombres_unicos
+                                if texto_escrito.lower() in nom.lower() and nom.lower() != texto_escrito.lower()
+                            ][:5]
+                            if similares:
+                                st.caption("💡 Haz clic en un nombre similar para copiarlo y editarlo:")
+                                cols_sug = st.columns(len(similares))
+                                for s_i, nom_sug in enumerate(similares):
+                                    def copiar_nombre(k=key_input, val=nom_sug):
+                                        st.session_state[k] = val
+                                    cols_sug[s_i].button(
+                                        f"📋 {nom_sug}",
+                                        key=f"sug_btn_{idx}_{s_i}",
+                                        on_click=copiar_nombre
+                                    )
+
                         items_a_guardar.append({
                             "modo": "nuevo",
                             "num_oc": it["num_oc"],
@@ -218,14 +250,15 @@ if u["rol"] == "admin":
     # --- PESTAÑA: EDITOR RÁPIDO ---
     with tabs[3]:
         st.subheader("✏️ Editor Rápido de Inventario (Nombres, Códigos y Mínimos)")
-        st.caption("Haz doble clic en cualquier celda para editarla y luego presiona Guardar Cambios.")
+        st.caption("Haz doble clic en cualquier celda para editarla. Para borrar una fila, márcala a la izquierda y presiona Supr.")
         
         df_raw = pd.DataFrame(datos)[["id", "nombre_local", "maquina", "codigo_fabrica", "codigo_referencia", "limite_minimo", "proveedor"]]
         df_raw = df_raw.where(pd.notnull(df_raw), None)
-        
+
         df_modificado = st.data_editor(
             df_raw,
             disabled=["id"],
+            num_rows="dynamic",
             use_container_width=True,
             hide_index=True,
             height=450
@@ -234,7 +267,15 @@ if u["rol"] == "admin":
         if st.button("💾 Guardar Cambios en la Nube", type="primary"):
             with st.spinner("Actualizando base de datos..."):
                 df_clean = df_modificado.where(pd.notnull(df_modificado), None)
-                for _, fila in df_clean.iterrows():
+                
+                # Eliminar filas borradas en el editor
+                ids_originales = set(df_raw["id"].dropna().astype(int))
+                ids_actuales = set(df_clean["id"].dropna().astype(int))
+                for id_borrar in (ids_originales - ids_actuales):
+                    supabase.table("inventario").delete().eq("id", int(id_borrar)).execute()
+
+                # Actualizar filas existentes
+                for _, fila in df_clean.dropna(subset=["id"]).iterrows():
                     lim = float(fila["limite_minimo"]) if fila["limite_minimo"] is not None else 1.0
                     supabase.table("inventario").update({
                         "nombre_local": str(fila["nombre_local"] or "").strip(),
@@ -246,4 +287,3 @@ if u["rol"] == "admin":
                     }).eq("id", int(fila["id"])).execute()
             st.success("✅ ¡Todos los cambios se guardaron en Supabase!")
             st.rerun()
-
