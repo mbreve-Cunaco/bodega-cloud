@@ -14,11 +14,11 @@ def img_a_base64(ruta):
     return ""
 
 bg_b64 = img_a_base64("fondo_planta.jpg")
-logo_b64 = img_a_base64("logo_cisne.png")
+logo_b64 = img_a_base64("logo_cisne.jpg")
 
-# --- ESTILOS PERSONALIZADOS (FONDO CON CAPA GRIS + TARJETAS CORPORATIVAS) ---
+# --- ESTILOS PERSONALIZADOS (SIN CAJA BLANCA GIGANTE + ELEMENTOS LEGIBLES) ---
 fondo_css = f"""
-    background-image: linear-gradient(rgba(235, 240, 245, 0.78), rgba(235, 240, 245, 0.82)), url("data:image/jpeg;base64,{bg_b64}");
+    background-image: linear-gradient(rgba(235, 240, 245, 0.72), rgba(235, 240, 245, 0.78)), url("data:image/jpeg;base64,{bg_b64}");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -29,35 +29,74 @@ st.markdown(f"""
     .stApp {{
         {fondo_css}
     }}
-    /* Tarjeta blanca principal para el contenido */
+    header[data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
+    /* Sin fondo blanco gigante, solo márgenes limpios */
     .block-container {{
-        background-color: rgba(255, 255, 255, 0.94);
-        border-radius: 14px;
-        padding: 2rem 2.5rem !important;
-        margin-top: 2rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 8px 24px rgba(15, 41, 66, 0.12);
-        border-top: 5px solid #0072B5;
+        background-color: transparent !important;
+        padding-top: 1.5rem !important;
+        padding-bottom: 2rem !important;
     }}
-    /* Títulos en azul corporativo */
+    /* Títulos en azul corporativo oscuro con sombra suave para legibilidad */
     h1, h2, h3 {{
-        color: #0F2942 !important;
+        color: #0B2545 !important;
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
     }}
-    /* Botones principales con color corporativo */
+    p, label, .stMarkdown, span {{
+        color: #0B2545 !important;
+        font-weight: 500;
+    }}
+    /* Formulario de login con fondo sólido limpio */
+    div[data-testid="stForm"] {{
+        background-color: rgba(255, 255, 255, 0.95) !important;
+        padding: 2rem !important;
+        border-radius: 12px;
+        border-top: 5px solid #0072B5;
+        box-shadow: 0 8px 20px rgba(11, 37, 69, 0.15);
+    }}
+    /* Pestañas con fondo blanco suave para que se distingan bien */
+    div[data-baseweb="tab-list"] {{
+        background-color: rgba(255, 255, 255, 0.88);
+        padding: 6px 12px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }}
+    /* Cajas de texto, selectores y subidor de archivos con fondo blanco sólido */
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="select"] > div,
+    section[data-testid="stFileUploaderDropzone"],
+    div[data-testid="stExpander"] {{
+        background-color: rgba(255, 255, 255, 0.95) !important;
+        border-radius: 8px;
+    }}
+    /* Tarjetas de métricas y contenedores de OC con fondo sólido */
+    div[data-testid="stMetric"],
+    div[data-testid="stVerticalBlockBorderWrapper"] {{
+        background-color: rgba(255, 255, 255, 0.94) !important;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(11, 37, 69, 0.08);
+    }}
+    div[data-testid="stMetric"] {{
+        border-left: 5px solid #0072B5;
+        padding: 12px 16px;
+    }}
+    /* Botones principales y secundarios con colores corporativos */
     .stButton > button[kind="primary"] {{
         background-color: #0072B5 !important;
         border-color: #0072B5 !important;
-        color: white !important;
+        color: #FFFFFF !important;
+    }}
+    .stButton > button[kind="primary"] p {{
+        color: #FFFFFF !important;
     }}
     .stButton > button[kind="primary"]:hover {{
         background-color: #005689 !important;
     }}
-    /* Tarjetas de métricas */
-    div[data-testid="stMetric"] {{
-        background-color: #F4F8FB;
-        border-left: 4px solid #0072B5;
-        padding: 12px 16px;
-        border-radius: 8px;
+    .stButton > button[kind="secondary"] {{
+        background-color: rgba(255, 255, 255, 0.95) !important;
+        border: 1px solid #0072B5 !important;
+        color: #0072B5 !important;
     }}
 </style>
 """, unsafe_allow_html=True)
@@ -82,7 +121,7 @@ if not st.session_state.usuario:
                     st.error("❌ Usuario o contraseña incorrectos.")
         if logo_b64:
             st.markdown(
-                f'<div style="margin-top: 15px;"><img src="data:image/png;base64,{logo_b64}" width="210"></div>',
+                f'<div style="margin-top: 15px;"><img src="data:image/jpeg;base64,{logo_b64}" width="210" style="border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>',
                 unsafe_allow_html=True
             )
     st.stop()
@@ -95,7 +134,7 @@ col_t.title(f"🏭 Control de Bodega ({u['nombre']})")
 with col_logo:
     if logo_b64:
         st.markdown(
-            f'<div style="text-align: right;"><img src="data:image/png;base64,{logo_b64}" width="155"></div>',
+            f'<div style="text-align: right;"><img src="data:image/jpeg;base64,{logo_b64}" width="150" style="border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>',
             unsafe_allow_html=True
         )
 
