@@ -72,7 +72,7 @@ def extraer_datos_oc(bytes_pdf):
     return items_raw
 
 def confirmar_ingreso_item(item_validado):
-    """Guarda definitivamente un ítem validado por el usuario (suma a existente o crea nuevo)."""
+    """Guarda definitivamente un ítem validado por el usuario (suma a existente o crea nuevo sin duplicar)."""
     hoy = datetime.now().strftime("%d/%m/%Y")
     cant = float(item_validado["cant"])
 
@@ -94,23 +94,50 @@ def confirmar_ingreso_item(item_validado):
         }).execute()
 
     else:
-        # Crear ítem nuevo con los datos limpios ingresados por ti
-        supabase.table("inventario").insert({
-            "proveedor": item_validado["proveedor"],
-            "nombre_local": item_validado["nombre_local"].strip(),
-            "maquina": item_validado["maquina"].strip() or "General",
-            "especificacion": "Agregado desde OC",
-            "stock": cant,
-            "ultimo_ingreso": f"+{cant} ({hoy})",
-            "limite_minimo": float(item_validado["limite_minimo"] or 1),
-            "codigo_fabrica": item_validado["codigo_fabrica"].strip(),
-            "codigo_referencia": item_validado["codigo_referencia"].strip()
-        }).execute()
+        nombre_limpio = item_validado["nombre_local"].strip()
+        maq_limpia = item_validado["maquina"].strip() or "General"
 
-        supabase.table("historial_entradas").insert({
-            "num_oc": item_validado["num_oc"],
-            "proveedor": item_validado["proveedor"],
-            "codigo_fabrica": item_validado["codigo_fabrica"].strip() or item_validado["nombre_local"].strip(),
-            "cantidad": cant,
-            "accion": "Nuevo"
-        }).execute()
+        # Seguro anti-duplicados: revisar si ya existe exactamente ese nombre y máquina
+        inv_actual = supabase.table("inventario").select("*").execute().data
+        existente = next(
+            (p for p in inv_actual 
+             if str(p.get("nombre_local") or "").strip().upper() == nombre_limpio.upper()
+             and str(p.get("maquina") or "General").strip().upper() == maq_limpia.upper()),
+            None
+        )
+
+        if existente:
+            nuevo_stk = float(existente.get("stock") or 0) + cant
+            supabase.table("inventario").update({
+                "stock": nuevo_stk,
+                "ultimo_ingreso": f"+{cant} ({hoy})"
+            }).eq("id", existente["id"]).execute()
+
+            supabase.table("historial_entradas").insert({
+                "num_oc": item_validado["num_oc"],
+                "proveedor": item_validado["proveedor"],
+                "codigo_fabrica": existente.get("codigo_fabrica") or item_validado["desc_oc"],
+                "cantidad": cant,
+                "accion": "Sumado"
+            }).execute()
+        else:
+            supabase.table("inventario").insert({
+                "proveedor": item_validado["proveedor"],
+                "nombre_local": nombre_limpio,
+                "maquina": maq_limpia,
+                "especificacion": "Agregado desde OC",
+                "stock": cant,
+                "ultimo_ingreso": f"+{cant} ({hoy})",
+                "limite_minimo": float(item_validado["limite_minimo"] or 1),
+                "codigo_fabrica": item_validado["codigo_fabrica"].strip(),
+                "codigo_referencia": item_validado["codigo_referencia"].strip()
+            }).execute()
+
+            supabase.table("historial_entradas").insert({
+                "num_oc": item_validado["num_oc"],
+                "proveedor": item_validado["proveedor"],
+                "codigo_fabrica": item_validado["codigo_fabrica"].strip() or nombre_limpio,
+                "cantidad": cant,
+                "accion": "Nuevo"
+            }).execute()
+
