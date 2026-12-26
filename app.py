@@ -74,14 +74,14 @@ st.markdown(f"""
     div[data-testid="stMetric"],
     div[data-testid="stVerticalBlockBorderWrapper"],
     div[data-testid="stLayoutWrapper"]:has(> div[style*="border"]),
-    div[style*="border: 1px solid"] {
+    div[style*="border: 1px solid"] {{
         background-color: rgba(255, 255, 255, 0.96) !important;
         border-radius: 12px !important;
         padding: 1rem 1.2rem !important;
         border-left: 5px solid #0072B5 !important;
         box-shadow: 0 4px 14px rgba(11, 37, 69, 0.12) !important;
         margin-bottom: 0.8rem !important;
-    }
+    }}
 
     div[data-testid="stMetric"] {{
         border-left: 5px solid #0072B5;
