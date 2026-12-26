@@ -128,13 +128,13 @@ if not st.session_state.usuario:
 
 # --- BARRA SUPERIOR CON DATOS DEL USUARIO Y LOGO ---
 u = st.session_state.usuario
-col_t, col_logo, col_b = st.columns([4, 1.5, 1])
+col_t, col_logo, col_b = st.columns([3.5, 2.5, 1], vertical_alignment="center")
 col_t.title(f"🏭 Control de Bodega ({u['nombre']})")
 
 with col_logo:
     if logo_b64:
         st.markdown(
-            f'<div style="text-align: right;"><img src="data:image/jpeg;base64,{logo_b64}" width="150" style="border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>',
+            f'<div style="text-align: center;"><img src="data:image/jpeg;base64,{logo_b64}" style="width: 100%; max-width: 300px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);"></div>',
             unsafe_allow_html=True
         )
 
