@@ -145,12 +145,6 @@ with col_b:
         st.rerun()
 
 # --- PESTAÑAS SEGÚN EL ROL ---
-if u["rol"] == "admin":
-    tabs = st.tabs(["📊 Inventario", "📥 Ingreso OC (PDF)", "📤 Registrar Salida", "✏️ Editar Nombres"])
-else:
-    tabs = st.tabs(["📊 Inventario", "📤 Registrar Salida"])
-
-
 # Cargar datos globales ORDENADOS ALFABÉTICAMENTE por nombre_local
 datos = supabase.table("inventario").select("*").order("nombre_local", desc=False).execute().data
 
@@ -180,6 +174,7 @@ if u["rol"] == "admin":
         ])
 else:
     tabs = st.tabs(["📊 Inventario", "📤 Registrar Salida"])
+
 
 # ==========================================
 # 1. INVENTARIO GLOBAL
