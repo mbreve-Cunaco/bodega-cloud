@@ -1,35 +1,109 @@
+import base64
+import os
 from datetime import datetime
 import streamlit as st
 import pandas as pd
 from db_logica import supabase, validar_login, extraer_datos_oc, confirmar_ingreso_item
 
-st.set_page_config(page_title="Bodega Cloud", page_icon="🏭", layout="wide")
+st.set_page_config(page_title="Bodega Cloud - Molinos Cunaco", page_icon="🏭", layout="wide")
+
+def img_a_base64(ruta):
+    if os.path.exists(ruta):
+        with open(ruta, "rb") as f:
+            return base64.b64encode(f.read()).decode()
+    return ""
+
+bg_b64 = img_a_base64("fondo_planta.jpg")
+logo_b64 = img_a_base64("logo_cisne.png")
+
+# --- ESTILOS PERSONALIZADOS (FONDO CON CAPA GRIS + TARJETAS CORPORATIVAS) ---
+fondo_css = f"""
+    background-image: linear-gradient(rgba(235, 240, 245, 0.78), rgba(235, 240, 245, 0.82)), url("data:image/jpeg;base64,{bg_b64}");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+""" if bg_b64 else "background-color: #E6ECF2;"
+
+st.markdown(f"""
+<style>
+    .stApp {{
+        {fondo_css}
+    }}
+    /* Tarjeta blanca principal para el contenido */
+    .block-container {{
+        background-color: rgba(255, 255, 255, 0.94);
+        border-radius: 14px;
+        padding: 2rem 2.5rem !important;
+        margin-top: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 8px 24px rgba(15, 41, 66, 0.12);
+        border-top: 5px solid #0072B5;
+    }}
+    /* Títulos en azul corporativo */
+    h1, h2, h3 {{
+        color: #0F2942 !important;
+    }}
+    /* Botones principales con color corporativo */
+    .stButton > button[kind="primary"] {{
+        background-color: #0072B5 !important;
+        border-color: #0072B5 !important;
+        color: white !important;
+    }}
+    .stButton > button[kind="primary"]:hover {{
+        background-color: #005689 !important;
+    }}
+    /* Tarjetas de métricas */
+    div[data-testid="stMetric"] {{
+        background-color: #F4F8FB;
+        border-left: 4px solid #0072B5;
+        padding: 12px 16px;
+        border-radius: 8px;
+    }}
+</style>
+""", unsafe_allow_html=True)
 
 # --- CONTROL DE SESIÓN (LOGIN) ---
 if "usuario" not in st.session_state:
     st.session_state.usuario = None
 
 if not st.session_state.usuario:
-    st.title("🔐 Acceso al Sistema de Bodega")
-    with st.form("login_form"):
-        user = st.text_input("Usuario")
-        pwd = st.text_input("Contraseña", type="password")
-        if st.form_submit_button("Ingresar", type="primary"):
-            datos_user = validar_login(user, pwd)
-            if datos_user:
-                st.session_state.usuario = datos_user[0]
-                st.rerun()
-            else:
-                st.error("❌ Usuario o contraseña incorrectos.")
+    col_izq, col_centro, col_der = st.columns([1, 2, 1])
+    with col_centro:
+        st.title("🔐 Acceso al Sistema de Bodega")
+        with st.form("login_form"):
+            user = st.text_input("Usuario")
+            pwd = st.text_input("Contraseña", type="password")
+            if st.form_submit_button("Ingresar", type="primary", use_container_width=True):
+                datos_user = validar_login(user, pwd)
+                if datos_user:
+                    st.session_state.usuario = datos_user[0]
+                    st.rerun()
+                else:
+                    st.error("❌ Usuario o contraseña incorrectos.")
+        if logo_b64:
+            st.markdown(
+                f'<div style="margin-top: 15px;"><img src="data:image/png;base64,{logo_b64}" width="210"></div>',
+                unsafe_allow_html=True
+            )
     st.stop()
 
-# --- BARRA SUPERIOR CON DATOS DEL USUARIO ---
+# --- BARRA SUPERIOR CON DATOS DEL USUARIO Y LOGO ---
 u = st.session_state.usuario
-col_t, col_b = st.columns([4, 1])
+col_t, col_logo, col_b = st.columns([4, 1.5, 1])
 col_t.title(f"🏭 Control de Bodega ({u['nombre']})")
-if col_b.button("Cerrar Sesión"):
-    st.session_state.usuario = None
-    st.rerun()
+
+with col_logo:
+    if logo_b64:
+        st.markdown(
+            f'<div style="text-align: right;"><img src="data:image/png;base64,{logo_b64}" width="155"></div>',
+            unsafe_allow_html=True
+        )
+
+with col_b:
+    st.write("")
+    if st.button("Cerrar Sesión", use_container_width=True):
+        st.session_state.usuario = None
+        st.rerun()
 
 # --- PESTAÑAS SEGÚN EL ROL ---
 if u["rol"] == "admin":
@@ -37,10 +111,8 @@ if u["rol"] == "admin":
 else:
     tabs = st.tabs(["📊 Inventario", "📤 Registrar Salida"])
 
-
-# Cargar datos globales ordenados alfabéticamente por nombre_local
+# Cargar datos globales ORDENADOS ALFABÉTICAMENTE por nombre_local
 datos = supabase.table("inventario").select("*").order("nombre_local", desc=False).execute().data
-
 
 # ==========================================
 # 1. INVENTARIO GLOBAL
@@ -79,13 +151,12 @@ with tabs[0]:
             hide_index=True,
             column_config={
                 "Estado": "Estado",
-                "nombre_local": "Nombre local",
+                "nombre_local": "Repuesto / Material",
                 "maquina": "Máquina",
                 "codigo_fabrica": "Código Fábrica",
                 "stock": st.column_config.NumberColumn("Stock Actual", format="%.1f")
             }
         )
-
 
 # ==========================================
 # 2. REGISTRAR SALIDA (Admin y Operario)
