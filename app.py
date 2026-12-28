@@ -41,8 +41,16 @@ with col_b:
     if st.button("Cerrar Sesión", use_container_width=True):
         st.session_state.usuario = None
         st.rerun()
-res_pend = supabase.table("ordenes_pendientes").select("id", count="exact").eq("estado", "Pendiente").execute()
-cant_pend = res_pend.count if res_pend.count else 0
+# Cargar datos globales ORDENADOS ALFABÉTICAMENTE por nombre_local
+datos = supabase.table("inventario").select("*").order("nombre_local", desc=False).execute().data
+
+# Contar ítems pendientes de nombrar
+pendientes_lista = [
+    r for r in datos
+    if str(r.get("nombre_local") or "").strip().lower() in ["", "pendiente de nombrar"]
+]
+cant_pend = len(pendientes_lista)
+
 
 
 # --- PESTAÑAS SEGÚN EL ROL ---
