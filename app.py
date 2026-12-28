@@ -42,9 +42,8 @@ with col_b:
         st.session_state.usuario = None
         st.rerun()
         res_pend = supabase.table("ordenes_pendientes").select("id", count="exact").eq("estado", "Pendiente").execute()
-        cant_pend = res_pend.count
-    if res_pend.count
-    else 0
+cant_pend = res_pend.count if res_pend.count else 0
+
 
 # --- PESTAÑAS SEGÚN EL ROL ---
 if u["rol"] == "admin":
