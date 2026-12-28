@@ -70,17 +70,16 @@ st.markdown(f"""
         background-color: rgba(255, 255, 255, 0.95) !important;
         border-radius: 8px;
     }}
-        /* Tarjetas de métricas, contenedores de OC y Pendientes con fondo blanco sólido */
+         /* Tarjetas de métricas y contenedores de OC / Pendientes con fondo blanco sólido */
     div[data-testid="stMetric"],
-    div[data-testid="stVerticalBlockBorderWrapper"],
-    div[data-testid="stLayoutWrapper"]:has(> div[style*="border"]),
-    div[style*="border: 1px solid"] {{
+    div[class*="st-key-card_"] {{
         background-color: rgba(255, 255, 255, 0.96) !important;
         border-radius: 12px !important;
-        padding: 1rem 1.2rem !important;
+        padding: 1.2rem 1.4rem !important;
+        border: 1px solid #D0DCE5 !important;
         border-left: 5px solid #0072B5 !important;
         box-shadow: 0 4px 14px rgba(11, 37, 69, 0.12) !important;
-        margin-bottom: 0.8rem !important;
+        margin-bottom: 1rem !important;
     }}
 
     div[data-testid="stMetric"] {{
@@ -308,7 +307,7 @@ if u["rol"] == "admin":
             items_a_guardar = []
 
             for idx, it in enumerate(st.session_state.oc_pendientes):
-                with st.container(border=True):
+               with st.container(border=True, key=f"card_oc_{idx}"):
                     c_info, c_cant = st.columns([4, 1])
                     c_info.markdown(f"**OC:** `{it['num_oc']}` | **Proveedor:** {it['proveedor']}")
                     c_info.markdown(f"**Texto en PDF:** `{it['desc_oc']}`")
@@ -518,7 +517,7 @@ if u["rol"] == "admin":
                 cod_p = item_p.get("codigo_fabrica") or "Sin texto"
                 prov_p = item_p.get("proveedor") or "Desconocido"
 
-                with st.container(border=True):
+               with st.container(border=True, key=f"card_pend_{pid}"):
                     c_tit, c_btn = st.columns([4, 1.2], vertical_alignment="center")
                     c_tit.markdown(f"**ID #{pid}** | **Texto OC:** `{cod_p}` | **Stock:** `{stk_p}` | **Proveedor:** {prov_p}")
 
