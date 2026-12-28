@@ -41,7 +41,7 @@ with col_b:
     if st.button("Cerrar Sesión", use_container_width=True):
         st.session_state.usuario = None
         st.rerun()
-        res_pend = supabase.table("ordenes_pendientes").select("id", count="exact").eq("estado", "Pendiente").execute()
+res_pend = supabase.table("ordenes_pendientes").select("id", count="exact").eq("estado", "Pendiente").execute()
 cant_pend = res_pend.count if res_pend.count else 0
 
 
