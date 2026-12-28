@@ -516,8 +516,8 @@ if u["rol"] == "admin":
                 stk_p = float(item_p.get("stock") or 0)
                 cod_p = item_p.get("codigo_fabrica") or "Sin texto"
                 prov_p = item_p.get("proveedor") or "Desconocido"
-
-               with st.container(border=True, key=f"card_pend_{pid}"):
+                
+                with st.container(border=True, key=f"card_pend_{pid}"):
                     c_tit, c_btn = st.columns([4, 1.2], vertical_alignment="center")
                     c_tit.markdown(f"**ID #{pid}** | **Texto OC:** `{cod_p}` | **Stock:** `{stk_p}` | **Proveedor:** {prov_p}")
 
