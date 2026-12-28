@@ -1,110 +1,11 @@
-import base64
-import os
 from datetime import datetime
 import streamlit as st
 import pandas as pd
 from db_logica import supabase, validar_login, extraer_datos_oc, confirmar_ingreso_item
+from estilos import aplicar_estilos, mostrar_logo
 
 st.set_page_config(page_title="Bodega Cloud - Molinos Cunaco", page_icon="🏭", layout="wide")
-
-def img_a_base64(ruta):
-    if os.path.exists(ruta):
-        with open(ruta, "rb") as f:
-            return base64.b64encode(f.read()).decode()
-    return ""
-
-bg_b64 = img_a_base64("fondo_planta.jpg")
-logo_b64 = img_a_base64("logo_cisne.jpg")
-
-# --- ESTILOS PERSONALIZADOS (SIN CAJA BLANCA GIGANTE + ELEMENTOS LEGIBLES) ---
-fondo_css = f"""
-    background-image: linear-gradient(rgba(235, 240, 245, 0.72), rgba(235, 240, 245, 0.78)), url("data:image/jpeg;base64,{bg_b64}");
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
-""" if bg_b64 else "background-color: #E6ECF2;"
-
-st.markdown(f"""
-<style>
-    .stApp {{
-        {fondo_css}
-    }}
-    header[data-testid="stHeader"] {{
-        background: transparent !important;
-    }}
-    /* Sin fondo blanco gigante, solo márgenes limpios */
-    .block-container {{
-        background-color: transparent !important;
-        padding-top: 1.5rem !important;
-        padding-bottom: 2rem !important;
-    }}
-    /* Títulos en azul corporativo oscuro con sombra suave para legibilidad */
-    h1, h2, h3 {{
-        color: #0B2545 !important;
-        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
-    }}
-    p, label, .stMarkdown, span {{
-        color: #0B2545 !important;
-        font-weight: 500;
-    }}
-    /* Formulario de login con fondo sólido limpio */
-    div[data-testid="stForm"] {{
-        background-color: rgba(255, 255, 255, 0.95) !important;
-        padding: 2rem !important;
-        border-radius: 12px;
-        border-top: 5px solid #0072B5;
-        box-shadow: 0 8px 20px rgba(11, 37, 69, 0.15);
-    }}
-    /* Pestañas con fondo blanco suave para que se distingan bien */
-    div[data-baseweb="tab-list"] {{
-        background-color: rgba(255, 255, 255, 0.88);
-        padding: 6px 12px;
-        border-radius: 10px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    }}
-    /* Cajas de texto, selectores y subidor de archivos con fondo blanco sólido */
-    div[data-baseweb="input"] > div,
-    div[data-baseweb="select"] > div,
-    section[data-testid="stFileUploaderDropzone"],
-    div[data-testid="stExpander"] {{
-        background-color: rgba(255, 255, 255, 0.95) !important;
-        border-radius: 8px;
-    }}
-         /* Tarjetas de métricas y contenedores de OC / Pendientes con fondo blanco sólido */
-    div[data-testid="stMetric"],
-    div[class*="st-key-card_"] {{
-        background-color: rgba(255, 255, 255, 0.96) !important;
-        border-radius: 12px !important;
-        padding: 1.2rem 1.4rem !important;
-        border: 1px solid #D0DCE5 !important;
-        border-left: 5px solid #0072B5 !important;
-        box-shadow: 0 4px 14px rgba(11, 37, 69, 0.12) !important;
-        margin-bottom: 1rem !important;
-    }}
-
-    div[data-testid="stMetric"] {{
-        border-left: 5px solid #0072B5;
-        padding: 12px 16px;
-    }}
-    /* Botones principales y secundarios con colores corporativos */
-    .stButton > button[kind="primary"] {{
-        background-color: #0072B5 !important;
-        border-color: #0072B5 !important;
-        color: #FFFFFF !important;
-    }}
-    .stButton > button[kind="primary"] p {{
-        color: #FFFFFF !important;
-    }}
-    .stButton > button[kind="primary"]:hover {{
-        background-color: #005689 !important;
-    }}
-    .stButton > button[kind="secondary"] {{
-        background-color: rgba(255, 255, 255, 0.95) !important;
-        border: 1px solid #0072B5 !important;
-        color: #0072B5 !important;
-    }}
-</style>
-""", unsafe_allow_html=True)
+aplicar_estilos()
 
 # --- CONTROL DE SESIÓN (LOGIN) ---
 if "usuario" not in st.session_state:
@@ -124,11 +25,8 @@ if not st.session_state.usuario:
                     st.rerun()
                 else:
                     st.error("❌ Usuario o contraseña incorrectos.")
-        if logo_b64:
-            st.markdown(
-                f'<div style="margin-top: 15px;"><img src="data:image/jpeg;base64,{logo_b64}" width="210" style="border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>',
-                unsafe_allow_html=True
-            )
+        st.write("")
+        mostrar_logo(ancho_max=220, alineacion="left")
     st.stop()
 
 # --- BARRA SUPERIOR CON DATOS DEL USUARIO Y LOGO ---
@@ -137,28 +35,13 @@ col_t, col_logo, col_b = st.columns([3.5, 2.5, 1], vertical_alignment="center")
 col_t.title(f"🏭 Control de Bodega ({u['nombre']})")
 
 with col_logo:
-    if logo_b64:
-        st.markdown(
-            f'<div style="text-align: center;"><img src="data:image/jpeg;base64,{logo_b64}" style="width: 100%; max-width: 300px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);"></div>',
-            unsafe_allow_html=True
-        )
+    mostrar_logo(ancho_max=300, alineacion="center")
 
 with col_b:
-    st.write("")
     if st.button("Cerrar Sesión", use_container_width=True):
         st.session_state.usuario = None
         st.rerun()
 
-# --- PESTAÑAS SEGÚN EL ROL ---
-# Cargar datos globales ORDENADOS ALFABÉTICAMENTE por nombre_local
-datos = supabase.table("inventario").select("*").order("nombre_local", desc=False).execute().data
-
-# Contar ítems pendientes de nombrar
-pendientes_lista = [
-    r for r in datos
-    if str(r.get("nombre_local") or "").strip().lower() in ["", "pendiente de nombrar"]
-]
-cant_pend = len(pendientes_lista)
 
 # --- PESTAÑAS SEGÚN EL ROL ---
 if u["rol"] == "admin":
